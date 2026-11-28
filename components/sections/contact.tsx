@@ -3,13 +3,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, Loader2, Send } from "lucide-react";
-import Turnstile from "@/components/ui/turnstile";
-import { GITHUB, LINKEDIN, SITE, TURNSTILE_SITE_KEY } from "@/data/constant";
+import { GITHUB, LINKEDIN, SITE } from "@/data/constant";
 import { cn } from "@/data/utils";
 import { EMAIL_MAX, MESSAGE_MAX, NAME_MAX, validateContact } from "@/data/validate";
 import type { ContactErrors, ContactValues } from "@/data/types";
 
-type Status = "idle" | "sending" | "success" | "error" | "limited" | "captcha";
+type Status = "idle" | "sending" | "success" | "error" | "limited";
 
 const REQUEST_TIMEOUT_MS = 25000;
 const EMPTY: ContactValues = { name: "", email: "", message: "" };
@@ -27,6 +26,9 @@ const LINKS = [
 ];
 
 const fieldId = (key: keyof ContactValues) => `contact-${key}`;
+
+const fallbackMailto = (message: string) =>
+  `mailto:${SITE.email}?subject=${encodeURIComponent("Portfolio enquiry")}&body=${encodeURIComponent(message)}`;
 
 function timeoutSignal(ms: number): AbortSignal {
   if (typeof AbortSignal !== "undefined" && "timeout" in AbortSignal) return AbortSignal.timeout(ms);
@@ -62,10 +64,7 @@ export default function Contact() {
   const [values, setValues] = useState<ContactValues>(EMPTY);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [status, setStatus] = useState<Status>("idle");
-  const [token, setToken] = useState("");
-  const [captchaKey, setCaptchaKey] = useState(0);
   const successRef = useRef<HTMLDivElement>(null);
-  const needsCaptcha = !!TURNSTILE_SITE_KEY;
 
   useEffect(() => {
     if (status === "success") successRef.current?.focus();
@@ -75,11 +74,6 @@ export default function Contact() {
     setValues((v) => ({ ...v, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
     if (status !== "sending") setStatus("idle");
-  };
-
-  const resetCaptcha = () => {
-    setToken("");
-    setCaptchaKey((k) => k + 1);
   };
 
   const focusFirstInvalid = (found: ContactErrors) => {
@@ -102,18 +96,13 @@ export default function Contact() {
     setErrors(found);
     if (focusFirstInvalid(found)) return;
 
-    if (needsCaptcha && !token) {
-      setStatus("captcha");
-      return;
-    }
-
     setStatus("sending");
 
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, token, website }),
+        body: JSON.stringify({ ...values, website }),
         signal: timeoutSignal(REQUEST_TIMEOUT_MS),
       });
 
@@ -128,24 +117,15 @@ export default function Contact() {
       }
       if (res.status === 429) {
         setStatus("limited");
-        resetCaptcha();
-        return;
-      }
-      if (res.status === 403) {
-        const data = (await res.json().catch(() => null)) as { error?: string } | null;
-        setStatus(data?.error === "Verification failed" ? "captcha" : "error");
-        resetCaptcha();
         return;
       }
       if (!res.ok) throw new Error(`Request failed with ${res.status}`);
 
       setValues(EMPTY);
       setStatus("success");
-      resetCaptcha();
     } catch (err) {
       console.error("Contact form submit failed:", err);
       setStatus("error");
-      resetCaptcha();
     }
   }
 
@@ -281,22 +261,19 @@ export default function Contact() {
                   </p>
                 </div>
               </div>
-
-              {needsCaptcha && <Turnstile onToken={setToken} resetKey={captchaKey} />}
             </div>
 
             <div role="status" aria-live="polite">
-              {(status === "error" || status === "limited" || status === "captcha") && (
+              {(status === "error" || status === "limited") && (
                 <p className="mt-4 flex items-start gap-3 rounded-xl border border-danger px-4 py-3 text-sm text-danger">
                   <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
                   {status === "limited" ? (
                     <span>You have sent several messages recently. Please wait a few minutes and try again.</span>
-                  ) : status === "captcha" ? (
-                    <span>Verification has not finished yet. Wait a moment, then send your message again.</span>
                   ) : (
                     <span>
-                      The message could not be sent. Try again, or email{" "}
-                      <a href={`mailto:${SITE.email}`} className="break-all underline">{SITE.email}</a> directly.
+                      The message could not be sent. Try again, or{" "}
+                      <a href={fallbackMailto(values.message)} className="break-all underline">email {SITE.email}</a>{" "}
+                      directly. Your message will be pre-filled.
                     </span>
                   )}
                 </p>

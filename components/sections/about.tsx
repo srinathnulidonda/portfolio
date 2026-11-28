@@ -16,7 +16,7 @@ export default function About() {
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">About me</h2>
-            <p className="mt-3 max-w-xl text-muted">Who I am, what I build and the tools I use.</p>
+            <p className="mt-3 max-w-xl text-muted">A quick introduction to me and my work.</p>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
             <a

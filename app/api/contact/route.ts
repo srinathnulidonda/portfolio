@@ -7,7 +7,6 @@ import { validateContact } from "@/data/validate";
 export const maxDuration = 30;
 
 const MAX_BODY = 8192;
-const MAX_TOKEN = 2048;
 const WINDOW_SECONDS = 600;
 const MAX_REQUESTS = 5;
 const MAX_REQUESTS_UNKNOWN_IP = 30;
@@ -15,10 +14,9 @@ const UNKNOWN_IP = "anonymous";
 const CONFIRM_DELAY_MS = 1100;
 const EMAIL_TIMEOUT_MS = 8000;
 const STORE_TIMEOUT_MS = 2000;
-const VERIFY_TIMEOUT_MS = 4000;
 const MEMORY_LIMIT = 1000;
 
-type Body = { name?: unknown; email?: unknown; message?: unknown; token?: unknown; website?: unknown };
+type Body = { name?: unknown; email?: unknown; message?: unknown; website?: unknown };
 
 type EmailConfig = {
   serviceId: string;
@@ -26,6 +24,22 @@ type EmailConfig = {
   confirmTemplate?: string;
   publicKey: string;
   privateKey: string;
+};
+
+class EmailError extends Error {
+  status: number;
+  constructor(status: number, detail: string) {
+    super(`EmailJS responded with ${status}: ${detail}`);
+    this.status = status;
+  }
+}
+
+const EMAIL_HINTS: Record<number, string> = {
+  400: "Likely cause: EMAILJS_SERVICE_ID, EMAILJS_OWNER_TEMPLATE_ID or EMAILJS_PUBLIC_KEY does not match your EmailJS account.",
+  403: "Likely cause: Account > Security > 'Allow EmailJS API for non-browser applications' is off, or EMAILJS_PRIVATE_KEY does not match the public key.",
+  404: "Likely cause: the EmailJS service or template ID does not exist.",
+  422: "Likely cause: the template's 'To Email' field is empty.",
+  429: "EmailJS is rate limiting this account.",
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -151,31 +165,6 @@ async function isLimited(ip: string) {
   return count > limit;
 }
 
-async function verifyTurnstile(secret: string | undefined, token: string, ip: string) {
-  if (!secret) return true;
-  if (!token) return false;
-  try {
-    const form = new URLSearchParams({ secret, response: token });
-    if (ip !== UNKNOWN_IP) form.set("remoteip", ip);
-
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body: form,
-      cache: "no-store",
-      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      console.error("Turnstile responded with", res.status);
-      return false;
-    }
-    const data = (await res.json()) as { success?: boolean };
-    return data.success === true;
-  } catch (err) {
-    console.error("Turnstile verification failed:", err);
-    return false;
-  }
-}
-
 async function sendEmail(config: EmailConfig, templateId: string, params: Record<string, string>) {
   const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
     method: "POST",
@@ -190,7 +179,12 @@ async function sendEmail(config: EmailConfig, templateId: string, params: Record
     cache: "no-store",
     signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`EmailJS responded with ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new EmailError(res.status, (await res.text().catch(() => "")).slice(0, 300));
+}
+
+function logEmailFailure(label: string, err: unknown) {
+  console.error(`${label}:`, err);
+  if (err instanceof EmailError && EMAIL_HINTS[err.status]) console.error(EMAIL_HINTS[err.status]);
 }
 
 export async function POST(req: Request) {
@@ -235,24 +229,15 @@ export async function POST(req: Request) {
     return json({ error: "Not configured" }, 500);
   }
 
-  const turnstileSecret = process.env.TURNSTILE_SECRET || undefined;
-  if (!turnstileSecret && process.env.NODE_ENV === "production") {
-    console.error("Contact form is not configured. Set TURNSTILE_SECRET.");
-    return json({ error: "Not configured" }, 500);
-  }
-
   const ip = clientIp(req);
   if (await isLimited(ip)) return json({ error: "Rate limited" }, 429);
-  if (!(await verifyTurnstile(turnstileSecret, str(body.token).slice(0, MAX_TOKEN), ip))) {
-    return json({ error: "Verification failed" }, 403);
-  }
 
   const date = stamp();
 
   try {
     await sendEmail(config, config.ownerTemplate, { from_name: name, from_email: email, reply_to: email, message, date });
   } catch (err) {
-    console.error("Owner email failed:", err);
+    logEmailFailure("Owner email failed", err);
     return json({ error: "Send failed" }, 502);
   }
 
@@ -264,7 +249,7 @@ export async function POST(req: Request) {
       try {
         await sendEmail(config, confirmTemplate, { to_name: firstName, to_email: email, date });
       } catch (err) {
-        console.error("Confirmation email failed:", err);
+        logEmailFailure("Confirmation email failed", err);
       }
     });
   }

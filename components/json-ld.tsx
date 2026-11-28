@@ -30,6 +30,7 @@ export default function JsonLd() {
         name: SITE.title,
         description: SITE.description,
         inLanguage: "en-IN",
+        dateModified: SITE.updated,
         isPartOf: { "@id": siteId },
         about: { "@id": personId },
         mainEntity: { "@id": personId },
@@ -59,6 +60,11 @@ export default function JsonLd() {
           addressRegion: SITE.address.region,
           addressCountry: SITE.address.country,
         },
+        hasOccupation: {
+          "@type": "Occupation",
+          name: SITE.role,
+          occupationLocation: { "@type": "City", name: SITE.address.locality },
+        },
         sameAs: SOCIALS.map((s) => s.href),
         knowsAbout: [...new Set([...TOPICS, ...SKILLS.flatMap((g) => g.items)])],
         makesOffer: SERVICES.map((s) => ({
@@ -84,6 +90,7 @@ export default function JsonLd() {
             "@type": "CreativeWork",
             name: p.title,
             description: p.description,
+            image: new URL(p.image.src, SITE.url).href,
             creator: { "@id": personId },
             keywords: p.stack.join(", "),
             ...(p.live && { url: p.live }),

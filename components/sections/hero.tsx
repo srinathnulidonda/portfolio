@@ -7,6 +7,8 @@ import { ArrowDown, Send } from "lucide-react";
 import profile from "@/assets/images/profile.webp";
 import { ROLES, SITE, SOCIALS } from "@/data/constant";
 
+const LONGEST_ROLE = ROLES.reduce((a, b) => (b.length > a.length ? b : a), "");
+
 function useTyped(words: readonly string[]) {
   const [text, setText] = useState(words[0]);
 
@@ -60,9 +62,15 @@ export default function Hero() {
 
           <p className="mt-8 flex min-h-12 w-fit max-w-full items-center rounded-xl bg-primary-container px-4 text-sm text-on-primary-container min-[23rem]:text-base sm:text-lg">
             <span className="sr-only">{SITE.tagline}</span>
-            <span aria-hidden className="truncate">
-              I&apos;m into <span className="font-medium">{typed}</span>
-              <span className="ml-0.5 inline-block h-5 w-0.5 animate-pulse bg-current align-middle" />
+            <span aria-hidden className="grid min-w-0">
+              <span className="invisible col-start-1 row-start-1 min-w-0 select-none truncate">
+                I&apos;m into <span className="font-medium">{LONGEST_ROLE}</span>
+                <span className="ml-0.5 inline-block h-5 w-0.5 align-middle" />
+              </span>
+              <span className="col-start-1 row-start-1 min-w-0 truncate">
+                I&apos;m into <span className="font-medium">{typed}</span>
+                <span className="ml-0.5 inline-block h-5 w-0.5 animate-pulse bg-current align-middle" />
+              </span>
             </span>
           </p>
 

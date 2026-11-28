@@ -15,7 +15,13 @@ const roboto = Roboto({
   display: "swap",
 });
 
+const googleVerification = process.env.GOOGLE_SITE_VERIFICATION;
 const bingVerification = process.env.BING_SITE_VERIFICATION;
+
+const verification = {
+  ...(googleVerification ? { google: googleVerification } : {}),
+  ...(bingVerification ? { other: { "msvalidate.01": bingVerification } } : {}),
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -59,7 +65,7 @@ export const metadata: Metadata = {
     description: SITE.description,
   },
   icons: { icon: [{ url: "/favicon.png", type: "image/png" }] },
-  verification: bingVerification ? { other: { "msvalidate.01": bingVerification } } : undefined,
+  verification: Object.keys(verification).length ? verification : undefined,
 };
 
 export const viewport: Viewport = {
