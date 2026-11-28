@@ -4,22 +4,24 @@ import type { SkillGroup } from "./types";
 export const SITE = {
   name: "Srinath Nulidonda",
   role: "Full Stack Developer",
-  title: "Srinath Nulidonda | Full Stack Developer",
+  title: "Srinath Nulidonda | Full Stack Developer, Hyderabad",
   description:
-    "Full Stack Developer from Hyderabad, India. Srinath Nulidonda builds web apps with React, Next.js and FastAPI, mobile apps with Flutter, and AI/ML products.",
+    "Full Stack Developer in Hyderabad, India. React, Next.js and FastAPI web apps, Flutter mobile apps and AI/ML products. Open to full-time and freelance work.",
   summary:
     "Full Stack Developer from Hyderabad, India. I turn complex requirements into clean, scalable, production-ready web and mobile applications.",
   tagline: "Full stack development, mobile apps and AI/ML.",
   keywords: [
     "Srinath Nulidonda",
     "Full Stack Developer",
+    "Full Stack Developer Hyderabad",
     "React Developer",
     "Next.js Developer",
-    "FastAPI",
-    "Flutter Developer",
+    "FastAPI Developer",
+    "Flutter App Developer",
     "AI Engineer",
     "Machine Learning",
     "TypeScript",
+    "Freelance Web Developer India",
     "Portfolio",
     "Hyderabad",
   ],
@@ -31,6 +33,7 @@ export const SITE = {
   resume: "/resume.pdf",
   twitter: "@srinath2973",
   gtm: "GTM-M64FLCFG",
+  updated: "2026-11-28",
 } as const;
 
 export const NAV = [
@@ -95,5 +98,3 @@ export const CHAT = {
   greeting: "Hi! I can walk you through Srinath's projects, skills and background, or help you get in touch.",
   initial: ["About Srinath", "View Projects", "Contact Info", "Skills"],
 } as const;
-
-export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
